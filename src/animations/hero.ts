@@ -176,6 +176,7 @@ export class HeroStage {
   }
 
   private addInfluence(delta: number): void {
+    if (document.documentElement.classList.contains('modal-open')) return;
     this.influence += delta;
     if (this.influence > CONFIG.maxInfluence) this.influence = CONFIG.maxInfluence;
     if (this.influence < -CONFIG.maxInfluence) this.influence = -CONFIG.maxInfluence;

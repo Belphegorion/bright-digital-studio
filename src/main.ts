@@ -1,5 +1,6 @@
 import Lenis from 'lenis';
 import { HeroStage } from './animations/hero';
+import { ModalAnimator } from './animations/modals';
 import { NavbarController } from './animations/navbar';
 import { ParallaxController } from './animations/parallax';
 import { RevealController } from './animations/reveal';
@@ -22,6 +23,11 @@ function initSmoothScroll(): Lenis | null {
     autoRaf: true,
     duration: 1.1,
     smoothWheel: true,
+    prevent: (node) =>
+      Boolean(
+        node instanceof Element &&
+          node.closest('.bds-modal, .bds-lightbox, .navbar__pill, [data-lenis-prevent]'),
+      ),
   });
 
   document.addEventListener('click', (e) => {
@@ -33,6 +39,7 @@ function initSmoothScroll(): Lenis | null {
     const el = document.getElementById(id);
     if (!el) return;
     e.preventDefault();
+    lenis.start();
     lenis.scrollTo(el);
   });
 
@@ -80,7 +87,7 @@ function initThemeToggle(): void {
   });
 }
 
-function initModalsAndLightbox(lenis: Lenis | null): void {
+function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator): void {
   const galleryModal = document.getElementById('all-gallery-modal');
   const allGalleryContainer = document.getElementById('all-gallery-container');
   const closeGalleryBtn = document.getElementById('close-modal-btn');
@@ -89,6 +96,7 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
   const closeBookingBtn = document.getElementById('close-booking-btn');
 
   const lightbox = document.getElementById('lightbox');
+  const lbStage = lightbox?.querySelector<HTMLElement>('.bds-lightbox__stage') ?? null;
   const lbImg = document.getElementById('lightbox-img') as HTMLImageElement | null;
   const lbTitle = document.getElementById('lightbox-title');
   const lbDesc = document.getElementById('lightbox-desc');
@@ -97,10 +105,32 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
   const lbPrev = document.getElementById('lightbox-prev');
   const lbNext = document.getElementById('lightbox-next');
 
+  if (galleryModal) {
+    modalAnimator.setupModalScroll(
+      galleryModal,
+      galleryModal.querySelector<HTMLElement>('.bds-modal__progress-bar'),
+    );
+  }
+  if (bookingModal) {
+    modalAnimator.setupModalScroll(
+      bookingModal,
+      bookingModal.querySelector<HTMLElement>('.bds-modal__progress-bar'),
+    );
+  }
+
   let currentPhotoIndex = 0;
   let lastTrigger: HTMLElement | null = null;
   let galleryWasOpen = false;
+  let savedGalleryScrollTop = 0;
   let lightboxRequestId = 0;
+
+  const preloadAdjacent = (index: number) => {
+    for (const delta of [-1, 1]) {
+      const nextIdx = ((index + delta) % ALL_PHOTOS.length + ALL_PHOTOS.length) % ALL_PHOTOS.length;
+      const img = new Image();
+      img.src = cloudUrl(ALL_PHOTOS[nextIdx].path, 1600);
+    }
+  };
 
   const renderAllGallery = () => {
     if (!allGalleryContainer || allGalleryContainer.childElementCount > 0) return;
@@ -110,6 +140,8 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
           type="button"
           class="all-gallery-item dark"
           data-lightbox-index="${idx}"
+          data-modal-reveal
+          data-spotlight
         >
           <img
             src="${cloudUrl(photo.path, 900)}"
@@ -123,11 +155,12 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
   };
 
   const syncScrollLock = () => {
-    const anyOpen = Boolean(
-      (galleryModal && !galleryModal.hidden) ||
-        (bookingModal && !bookingModal.hidden) ||
-        (lightbox && !lightbox.hidden),
-    );
+    const isModalOpen = (el: HTMLElement | null) =>
+      Boolean(el && !el.hidden && el.dataset.state !== 'closing');
+    const anyOpen =
+      isModalOpen(galleryModal) || isModalOpen(bookingModal) || isModalOpen(lightbox);
+
+    document.documentElement.classList.toggle('modal-open', anyOpen);
     if (anyOpen) {
       document.body.style.overflow = 'hidden';
       lenis?.stop();
@@ -140,38 +173,61 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
   const openGalleryModal = () => {
     if (!galleryModal) return;
     lastTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    savedGalleryScrollTop = 0;
     renderAllGallery();
-    galleryModal.hidden = false;
+
+    modalAnimator.openModal(galleryModal, () => {
+      modalAnimator.activateModalScroll(galleryModal, 0);
+      modalAnimator.setupSpotlightCards(galleryModal);
+      modalAnimator.animateFocusText(galleryModal);
+      modalAnimator.initGalleryScrollReveals(galleryModal, false);
+    });
     syncScrollLock();
-    closeGalleryBtn?.focus();
+    closeGalleryBtn?.focus({ preventScroll: true });
   };
 
   const closeGalleryModal = () => {
     if (!galleryModal) return;
-    galleryModal.hidden = true;
-    syncScrollLock();
-    lastTrigger?.focus();
+    modalAnimator.deactivateModalScroll(galleryModal);
+    modalAnimator.closeModal(galleryModal, () => {
+      syncScrollLock();
+      lastTrigger?.focus({ preventScroll: true });
+    });
   };
 
   const openBookingModal = () => {
     if (!bookingModal) return;
     lastTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    bookingModal.hidden = false;
+
+    modalAnimator.openModal(bookingModal, () => {
+      modalAnimator.activateModalScroll(bookingModal, 0);
+      modalAnimator.setupSpotlightCards(bookingModal);
+      modalAnimator.animateFocusText(bookingModal);
+      modalAnimator.initBookingEntrance(bookingModal);
+    });
     syncScrollLock();
     const nameField = document.getElementById('booking-name');
-    (nameField || closeBookingBtn)?.focus();
+    (nameField || closeBookingBtn)?.focus({ preventScroll: true });
   };
 
   const closeBookingModal = () => {
     if (!bookingModal) return;
-    bookingModal.hidden = true;
-    syncScrollLock();
-    lastTrigger?.focus();
+    modalAnimator.deactivateModalScroll(bookingModal);
+    modalAnimator.closeModal(bookingModal, () => {
+      syncScrollLock();
+      lastTrigger?.focus({ preventScroll: true });
+    });
   };
 
-  const openLightbox = (index: number, trigger?: HTMLElement | null) => {
+  const openLightbox = (
+    index: number,
+    trigger?: HTMLElement | null,
+    direction: -1 | 0 | 1 = 0,
+  ) => {
     if (!lightbox || !lbImg || !lbTitle || !lbDesc || !lbCounter) return;
+    const wasHidden = lightbox.hidden;
     if (trigger) lastTrigger = trigger;
+
     currentPhotoIndex = ((index % ALL_PHOTOS.length) + ALL_PHOTOS.length) % ALL_PHOTOS.length;
     const photo = ALL_PHOTOS[currentPhotoIndex];
     const reqId = ++lightboxRequestId;
@@ -192,28 +248,37 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
       }
     };
     hiRes.src = fullUrl;
+    preloadAdjacent(currentPhotoIndex);
 
-    lightbox.hidden = false;
-    syncScrollLock();
-    lbClose?.focus();
+    if (wasHidden) {
+      modalAnimator.openModal(lightbox);
+      syncScrollLock();
+      lbClose?.focus({ preventScroll: true });
+    } else if (lbStage) {
+      modalAnimator.animateLightboxSwap(lbStage, direction);
+    }
   };
 
   const closeLightbox = () => {
     if (!lightbox) return;
-    lightbox.hidden = true;
-    if (galleryWasOpen && galleryModal) {
-      galleryModal.hidden = false;
-      syncScrollLock();
-      galleryWasOpen = false;
-      if (lastTrigger && galleryModal.contains(lastTrigger)) {
-        lastTrigger.focus();
-      } else {
-        closeGalleryBtn?.focus();
+    modalAnimator.closeModal(lightbox, () => {
+      if (galleryWasOpen && galleryModal) {
+        galleryWasOpen = false;
+        modalAnimator.openModal(galleryModal, () => {
+          modalAnimator.activateModalScroll(galleryModal, savedGalleryScrollTop);
+          modalAnimator.initGalleryScrollReveals(galleryModal, true);
+        });
+        syncScrollLock();
+        if (lastTrigger && galleryModal.contains(lastTrigger)) {
+          lastTrigger.focus({ preventScroll: true });
+        } else {
+          closeGalleryBtn?.focus({ preventScroll: true });
+        }
+        return;
       }
-      return;
-    }
-    syncScrollLock();
-    lastTrigger?.focus();
+      syncScrollLock();
+      lastTrigger?.focus({ preventScroll: true });
+    });
   };
 
   closeGalleryBtn?.addEventListener('click', closeGalleryModal);
@@ -227,11 +292,47 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
   });
 
   lbClose?.addEventListener('click', closeLightbox);
-  lbPrev?.addEventListener('click', () => openLightbox(currentPhotoIndex - 1));
-  lbNext?.addEventListener('click', () => openLightbox(currentPhotoIndex + 1));
+  lbPrev?.addEventListener('click', () => openLightbox(currentPhotoIndex - 1, null, -1));
+  lbNext?.addEventListener('click', () => openLightbox(currentPhotoIndex + 1, null, 1));
   lightbox?.addEventListener('click', (e) => {
     if (e.target === lightbox) closeLightbox();
   });
+
+  // Touch swipe navigation in Lightbox
+  if (lightbox) {
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let tracking = false;
+
+    lightbox.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) {
+          tracking = false;
+          return;
+        }
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        tracking = true;
+      },
+      { passive: true },
+    );
+
+    lightbox.addEventListener(
+      'touchend',
+      (e) => {
+        if (!tracking || !e.changedTouches[0]) return;
+        tracking = false;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0) openLightbox(currentPhotoIndex + 1, null, 1);
+          else openLightbox(currentPhotoIndex - 1, null, -1);
+        }
+      },
+      { passive: true },
+    );
+  }
 
   document.addEventListener('click', (e) => {
     const target = e.target as Element | null;
@@ -252,13 +353,17 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
     if (!lbTrigger) return;
     const idx = parseInt(lbTrigger.getAttribute('data-lightbox-index') || '0', 10);
     if (Number.isNaN(idx)) return;
+
     if (galleryModal && !galleryModal.hidden) {
       galleryWasOpen = true;
+      savedGalleryScrollTop = galleryModal.scrollTop;
+      modalAnimator.deactivateModalScroll(galleryModal);
       galleryModal.hidden = true;
+      delete galleryModal.dataset.state;
     } else {
       galleryWasOpen = false;
     }
-    openLightbox(idx, lbTrigger);
+    openLightbox(idx, lbTrigger, 0);
   });
 
   document.addEventListener('keydown', (e) => {
@@ -296,10 +401,10 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
         closeLightbox();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        openLightbox(currentPhotoIndex + 1);
+        openLightbox(currentPhotoIndex + 1, null, 1);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        openLightbox(currentPhotoIndex - 1);
+        openLightbox(currentPhotoIndex - 1, null, -1);
       } else if (e.key === 'Tab') {
         trapFocus(lightbox);
       }
@@ -327,13 +432,22 @@ function initModalsAndLightbox(lenis: Lenis | null): void {
   });
 }
 
-function initWhatsAppBooking(): void {
+function initWhatsAppBooking(modalAnimator: ModalAnimator): void {
   const form = document.getElementById('whatsapp-booking-form') as HTMLFormElement | null;
   const nameInput = document.getElementById('booking-name') as HTMLInputElement | null;
   const phoneInput = document.getElementById('booking-phone') as HTMLInputElement | null;
   const eventSelect = document.getElementById('booking-event') as HTMLSelectElement | null;
   const errorEl = document.getElementById('booking-error');
   const statusEl = document.getElementById('booking-status');
+  const mapFrame = document.getElementById('studio-map-frame');
+  const mapIframe = document.getElementById('studio-map-iframe') as HTMLIFrameElement | null;
+
+  if (mapFrame && mapIframe) {
+    mapIframe.addEventListener('load', () => {
+      mapFrame.dataset.loaded = 'true';
+    });
+  }
+
   if (!form || !nameInput || !phoneInput || !eventSelect) return;
 
   form.addEventListener('submit', (e) => {
@@ -355,8 +469,9 @@ function initWhatsAppBooking(): void {
           : 'Please enter a valid mobile number (at least 7 digits).';
         errorEl.hidden = false;
       }
-      if (!name) nameInput.focus();
-      else phoneInput.focus();
+      const badField = !name ? nameInput : phoneInput;
+      modalAnimator.nudgeInvalidField(badField);
+      badField.focus({ preventScroll: true });
       return;
     }
 
@@ -390,9 +505,10 @@ function boot(): void {
   new RevealController();
   new ParallaxController();
   const lenis = initSmoothScroll();
+  const modalAnimator = new ModalAnimator();
   initThemeToggle();
-  initModalsAndLightbox(lenis);
-  initWhatsAppBooking();
+  initModalsAndLightbox(lenis, modalAnimator);
+  initWhatsAppBooking(modalAnimator);
   const introVideo = document.querySelector<HTMLVideoElement>('video.intro__video-el');
   if (introVideo && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     introVideo.muted = true;

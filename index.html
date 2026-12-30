@@ -25,7 +25,7 @@
   </head>
   <body class="home-page">
     <header class="navbar navbar--preload" data-header>
-      <div class="navbar__pill" data-menu>
+      <div class="navbar__pill" data-menu data-lenis-prevent>
         <div class="navbar__bar">
           <a class="navbar__home" href="#top" aria-label="Home — Bright Digital Studio">
             <span class="navbar__logo" aria-hidden="true"></span>
@@ -566,7 +566,8 @@
     <!-- ================= ALL PHOTOS, FILMS & REVIEWS MODAL ================= -->
     <div
       id="all-gallery-modal"
-      class="bds-modal dark"
+      class="bds-modal"
+      data-lenis-prevent
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-gallery-title"
@@ -574,16 +575,20 @@
     >
       <div class="bds-modal__inner">
         <div class="bds-modal__header">
-          <h2 id="modal-gallery-title" class="bds-modal__title">Bright Digital Studio · Gallery, Films &amp; Reviews</h2>
-          <button type="button" id="close-modal-btn" class="bds-modal__close" aria-label="Close full gallery">
-            ✕ Close
-          </button>
+          <div class="bds-modal__brand">
+            <span class="bds-modal__emblem" aria-hidden="true"></span>
+            <h2 id="modal-gallery-title" class="bds-modal__title" data-focus-reveal>Gallery, Films &amp; Reviews</h2>
+          </div>
+          <button type="button" id="close-modal-btn" class="bds-modal__close">Close</button>
+          <span class="bds-modal__progress" aria-hidden="true">
+            <span class="bds-modal__progress-bar"></span>
+          </span>
         </div>
 
         <div class="bds-modal__section">
-          <h3 class="bds-modal__subhead">Latest Wedding Films</h3>
+          <h3 class="bds-modal__subhead" data-focus-reveal>Latest Wedding Films</h3>
           <div class="films-grid">
-            <a href="https://youtu.be/3Vw2BLhmZzs" target="_blank" rel="noopener" class="film-card dark">
+            <a href="https://youtu.be/3Vw2BLhmZzs" target="_blank" rel="noopener" class="film-card dark" data-modal-reveal data-spotlight>
               <img
                 src="https://img.youtube.com/vi/3Vw2BLhmZzs/maxresdefault.jpg"
                 alt="Dharmesh Weds Amrita — Cinematic Wedding Film"
@@ -601,7 +606,7 @@
               </span>
             </a>
 
-            <a href="https://youtu.be/CWKkvbPgAA8" target="_blank" rel="noopener" class="film-card dark">
+            <a href="https://youtu.be/CWKkvbPgAA8" target="_blank" rel="noopener" class="film-card dark" data-modal-reveal data-spotlight>
               <img
                 src="https://img.youtube.com/vi/CWKkvbPgAA8/maxresdefault.jpg"
                 alt="Cinematic Wedding Film — Bright Digital Studio"
@@ -622,24 +627,28 @@
         </div>
 
         <div class="bds-modal__section">
-          <h3 class="bds-modal__subhead">All Photos (24)</h3>
+          <h3 class="bds-modal__subhead" data-focus-reveal>All Photos (24)</h3>
           <div id="all-gallery-container" class="all-gallery-grid"></div>
         </div>
 
-        <div class="bds-modal__section">
-          <h3 class="bds-modal__subhead">Client Google Reviews · 5.0 ★ (1,058+ Reviews)</h3>
+        <div class="bds-modal__section" data-modal-reveal data-reviews-trigger>
+          <h3 class="bds-modal__subhead">
+            Client Google Reviews ·
+            <span class="bds-metric-num" data-count-target="5.0" data-count-decimals="1">5.0</span> ★
+            (<span class="bds-metric-num" data-count-target="1058" data-count-suffix="+">1,058+</span> Reviews)
+          </h3>
           <div class="reviews-grid">
-            <article class="review-card">
+            <article class="review-card" data-modal-reveal data-spotlight>
               <div class="review-card__stars" aria-label="5 out of 5 stars">★★★★★</div>
               <p class="review-card__quote">"Amazing experience for our wedding. Professional and creative team!"</p>
               <p class="review-card__author">Irshad Khan</p>
             </article>
-            <article class="review-card">
+            <article class="review-card" data-modal-reveal data-spotlight>
               <div class="review-card__stars" aria-label="5 out of 5 stars">★★★★★</div>
               <p class="review-card__quote">"Guided through every pose, delivered beautiful high-res photos."</p>
               <p class="review-card__author">Ayush Verma</p>
             </article>
-            <article class="review-card">
+            <article class="review-card" data-modal-reveal data-spotlight>
               <div class="review-card__stars" aria-label="5 out of 5 stars">★★★★★</div>
               <p class="review-card__quote">"Attention to detail was truly impressive. Natural and comfortable shoot."</p>
               <p class="review-card__author">Abhishek Kumar Pathak</p>
@@ -652,7 +661,8 @@
     <!-- ================= WHATSAPP BOOKING & STUDIO LOCATION MODAL ================= -->
     <div
       id="booking-modal"
-      class="bds-modal dark"
+      class="bds-modal"
+      data-lenis-prevent
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-booking-title"
@@ -660,18 +670,28 @@
     >
       <div class="bds-modal__inner bds-modal__inner--narrow">
         <div class="bds-modal__header">
-          <h2 id="modal-booking-title" class="bds-modal__title">Book Your Photoshoot · Bhopal Studio</h2>
-          <button type="button" id="close-booking-btn" class="bds-modal__close" aria-label="Close booking dialog">
-            ✕ Close
-          </button>
+          <div class="bds-modal__brand">
+            <span class="bds-modal__emblem" aria-hidden="true"></span>
+            <h2 id="modal-booking-title" class="bds-modal__title" data-focus-reveal>Book Your Shoot · Bhopal Studio</h2>
+          </div>
+          <button type="button" id="close-booking-btn" class="bds-modal__close">Close</button>
+          <span class="bds-modal__progress" aria-hidden="true">
+            <span class="bds-modal__progress-bar"></span>
+          </span>
         </div>
 
         <div class="booking-modal__grid">
-          <div class="booking-modal__card">
-            <h3 class="bds-modal__subhead">Direct WhatsApp Inquiry</h3>
-            <p class="booking-modal__copy">
-              Fill your details to connect directly via WhatsApp (+91 98275 65234). Open 24 hours with urgent photos available late at night.
-            </p>
+          <div class="booking-modal__card" data-modal-reveal data-spotlight>
+            <div class="booking-modal__head">
+              <span class="booking-modal__eyebrow">
+                <span class="booking-live-dot" aria-hidden="true"></span>
+                WhatsApp · +91 98275 65234
+              </span>
+              <h3 class="booking-modal__headline" data-focus-reveal>Direct Inquiry</h3>
+              <p class="booking-modal__copy">
+                Fill your details to connect directly via WhatsApp. Open 24 hours with urgent photos available late at night.
+              </p>
+            </div>
             <form id="whatsapp-booking-form" class="booking-form" novalidate>
               <div class="booking-form__field">
                 <label class="booking-form__label" for="booking-name">Your Full Name</label>
@@ -699,7 +719,7 @@
               </div>
               <div class="booking-form__field">
                 <label class="booking-form__label" for="booking-event">Event Type</label>
-                <select id="booking-event" class="booking-form__input" name="event">
+                <select id="booking-event" class="booking-form__input booking-form__select" name="event">
                   <option value="Wedding &amp; Engagement">Wedding &amp; Engagement</option>
                   <option value="Pre-Wedding Shoot">Pre-Wedding Shoot</option>
                   <option value="Baby &amp; Newborn Shoot">Baby &amp; Newborn Shoot</option>
@@ -713,30 +733,34 @@
             </form>
           </div>
 
-          <div class="booking-modal__card">
-            <h3 class="bds-modal__subhead">Visit Our Studio</h3>
-            <p class="booking-modal__copy">
-              Shop No.7, Amar Complex, in front of Anand Namkeen, opposite P.N.B. Bank, MP Nagar, Zone 2, Maharana Pratap Nagar, Bhopal, MP 462011
-            </p>
-            <div class="location__map">
+          <div class="booking-modal__card booking-modal__card--accent" data-modal-reveal data-spotlight>
+            <div class="booking-modal__head">
+              <span class="booking-modal__eyebrow">5.0 ★ · 1,058+ Google Reviews</span>
+              <h3 class="booking-modal__headline" data-focus-reveal>Visit Our Studio</h3>
+              <p class="booking-modal__copy">
+                Shop No.7, Amar Complex, in front of Anand Namkeen, opposite P.N.B. Bank, MP Nagar, Zone 2, Maharana Pratap Nagar, Bhopal, MP 462011
+              </p>
+            </div>
+            <div class="location__map" id="studio-map-frame">
               <iframe
+                id="studio-map-iframe"
                 title="Bright Digital Studio Location Map — MP Nagar Zone 2, Bhopal"
                 src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3662.5!2d77.434740!3d23.231751!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMjPCsDEzJzU0LjMiTiA3N8KwMjYnMDUuMSJF!5e0!3m2!1sen!2sin!4v1700000000000"
                 width="100%"
                 height="240"
                 style="border: 0"
                 allowfullscreen=""
-                loading="lazy"
+                loading="eager"
                 referrerpolicy="no-referrer-when-downgrade"
               ></iframe>
             </div>
             <a
-              class="booking-form__submit"
+              class="home-link"
               href="https://www.google.com/maps/dir/?api=1&destination=23.231751,77.434740"
               target="_blank"
               rel="noopener"
             >
-              Get Directions
+              Get directions on Google Maps
             </a>
           </div>
         </div>
@@ -746,13 +770,14 @@
     <!-- ================= SINGLE-PHOTO LIGHTBOX ================= -->
     <div
       id="lightbox"
-      class="bds-lightbox dark"
+      class="bds-lightbox"
+      data-lenis-prevent
       role="dialog"
       aria-modal="true"
       aria-labelledby="lightbox-title"
       hidden
     >
-      <button type="button" id="lightbox-close" class="bds-lightbox__close" aria-label="Close photo viewer">✕</button>
+      <button type="button" id="lightbox-close" class="bds-lightbox__close">Close</button>
       <button type="button" id="lightbox-prev" class="bds-lightbox__nav bds-lightbox__nav--prev" aria-label="Previous photo">
         ‹
       </button>
