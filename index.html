@@ -741,7 +741,7 @@
                 Shop No.7, Amar Complex, in front of Anand Namkeen, opposite P.N.B. Bank, MP Nagar, Zone 2, Maharana Pratap Nagar, Bhopal, MP 462011
               </p>
             </div>
-            <div class="location__map" id="studio-map-frame">
+            <div class="location__map" id="studio-map-frame" data-interactive="false">
               <iframe
                 id="studio-map-iframe"
                 title="Bright Digital Studio Location Map — MP Nagar Zone 2, Bhopal"
@@ -753,6 +753,15 @@
                 loading="eager"
                 referrerpolicy="no-referrer-when-downgrade"
               ></iframe>
+              <button
+                type="button"
+                id="studio-map-shield"
+                class="location__map-shield"
+                data-no-troll
+                aria-label="Enable interactive studio map"
+              >
+                <span class="location__map-pill">Click to pan map</span>
+              </button>
             </div>
             <a
               class="home-link"

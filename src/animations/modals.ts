@@ -103,6 +103,13 @@ export class ModalAnimator {
     modal.dataset.state = 'entering';
     void modal.offsetWidth;
 
+    const emblem = modal.querySelector<HTMLElement>('.bds-modal__emblem');
+    if (emblem && !prefersReducedMotion()) {
+      emblem.classList.remove('is-flapping');
+      void emblem.offsetWidth;
+      emblem.classList.add('is-flapping');
+    }
+
     requestAnimationFrame(() => {
       if (modal.hidden) return;
       modal.dataset.state = 'open';
@@ -167,7 +174,10 @@ export class ModalAnimator {
 
       nodes.forEach((node, idx) => {
         node.getAnimations().forEach((a) => a.cancel());
-        node.animate(
+        node.style.opacity = '';
+        node.style.transform = '';
+        node.style.filter = '';
+        const anim = node.animate(
           [
             {
               opacity: 0,
@@ -181,12 +191,18 @@ export class ModalAnimator {
             },
           ],
           {
-            duration: 460,
-            delay: Math.min(idx * 42, 320),
+            duration: 440,
+            delay: Math.min(idx * 42, 280),
             easing: EASE_OUT,
-            fill: 'forwards',
+            fill: 'both',
           },
         );
+        anim.onfinish = () => {
+          node.style.opacity = '1';
+          node.style.transform = 'none';
+          node.style.filter = 'none';
+          anim.cancel();
+        };
       });
     });
   }
@@ -250,6 +266,9 @@ export class ModalAnimator {
 
       el.style.setProperty('--reveal-delay', `${delay}ms`);
       el.classList.add('is-revealed');
+      window.setTimeout(() => {
+        el.style.setProperty('--reveal-delay', '0ms');
+      }, delay + 580);
     };
 
     const isVisibleInModal = (el: HTMLElement): boolean => {
@@ -308,34 +327,49 @@ export class ModalAnimator {
 
   public initBookingEntrance(modal: HTMLElement): void {
     const items = Array.from(modal.querySelectorAll<HTMLElement>('[data-modal-reveal]'));
+    const fields = Array.from(
+      modal.querySelectorAll<HTMLElement>('.booking-form__field, .booking-form__submit'),
+    );
     if (!items.length) return;
 
     if (prefersReducedMotion()) {
       items.forEach((el) => el.classList.add('is-revealed'));
+      fields.forEach((el) => el.classList.add('is-revealed'));
       return;
     }
 
     items.forEach((el, idx) => {
+      const delay = idx * 75;
       el.classList.remove('is-revealed');
-      el.style.setProperty('--reveal-delay', `${idx * 75}ms`);
+      el.style.setProperty('--reveal-delay', `${delay}ms`);
+      window.setTimeout(() => {
+        el.style.setProperty('--reveal-delay', '0ms');
+      }, delay + 580);
+    });
+
+    fields.forEach((el, idx) => {
+      el.classList.remove('is-revealed');
+      el.style.setProperty('--reveal-delay', `${90 + idx * 45}ms`);
     });
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         items.forEach((el) => el.classList.add('is-revealed'));
+        fields.forEach((el) => el.classList.add('is-revealed'));
       });
     });
   }
 
   public animateLightboxSwap(stageEl: HTMLElement, direction: -1 | 0 | 1): void {
     if (prefersReducedMotion() || direction === 0) return;
-    const offset = direction > 0 ? 28 : -28;
+    const offset = direction > 0 ? 44 : -44;
+    stageEl.style.transform = '';
     stageEl.getAnimations().forEach((a) => a.cancel());
-    stageEl.animate(
+    const anim = stageEl.animate(
       [
         {
-          opacity: 0.25,
-          transform: `translate3d(${offset}px, 0, 0) scale(0.985)`,
+          opacity: 0.2,
+          transform: `translate3d(${offset}px, 0, 0) scale(0.97)`,
         },
         {
           opacity: 1,
@@ -343,11 +377,29 @@ export class ModalAnimator {
         },
       ],
       {
-        duration: 260,
+        duration: 280,
         easing: EASE_OUT,
         fill: 'both',
       },
     );
+    anim.onfinish = () => {
+      anim.cancel();
+    };
+  }
+
+  public setLightboxDragOffset(stageEl: HTMLElement, dx: number): void {
+    if (prefersReducedMotion()) return;
+    const clamped = Math.max(-56, Math.min(56, dx * 0.45));
+    const opacity = Math.max(0.7, 1 - Math.abs(clamped) / 180);
+    stageEl.style.transition = 'none';
+    stageEl.style.transform = `translate3d(${clamped.toFixed(1)}px, 0, 0)`;
+    stageEl.style.opacity = opacity.toFixed(3);
+  }
+
+  public resetLightboxDrag(stageEl: HTMLElement): void {
+    stageEl.style.transition = '';
+    stageEl.style.transform = '';
+    stageEl.style.opacity = '';
   }
 
   public nudgeInvalidField(el: HTMLElement): void {

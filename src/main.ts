@@ -124,6 +124,28 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
   let savedGalleryScrollTop = 0;
   let lightboxRequestId = 0;
 
+  const resolveTrigger = (el: Element | null): HTMLElement | null => {
+    if (!(el instanceof HTMLElement)) return null;
+    if (el.closest('.navbar__panel')) {
+      return document.querySelector<HTMLElement>('[data-menu-toggle]');
+    }
+    return el;
+  };
+
+  const restoreFocus = (target: HTMLElement | null) => {
+    if (
+      target &&
+      target.isConnected &&
+      !target.closest('[hidden], [inert]') &&
+      getComputedStyle(target).visibility !== 'hidden'
+    ) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+    const fallback = document.querySelector<HTMLElement>('[data-menu-toggle]');
+    fallback?.focus({ preventScroll: true });
+  };
+
   const preloadAdjacent = (index: number) => {
     for (const delta of [-1, 1]) {
       const nextIdx = ((index + delta) % ALL_PHOTOS.length + ALL_PHOTOS.length) % ALL_PHOTOS.length;
@@ -170,10 +192,12 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
     }
   };
 
-  const openGalleryModal = () => {
+  const openGalleryModal = (trigger?: Element | null) => {
     if (!galleryModal) return;
-    lastTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    lastTrigger = resolveTrigger(trigger ?? document.activeElement);
     savedGalleryScrollTop = 0;
+    (galleryModal as HTMLElement & { inert: boolean }).inert = false;
+    galleryModal.removeAttribute('aria-hidden');
     renderAllGallery();
 
     modalAnimator.openModal(galleryModal, () => {
@@ -188,16 +212,20 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
 
   const closeGalleryModal = () => {
     if (!galleryModal) return;
+    (galleryModal as HTMLElement & { inert: boolean }).inert = false;
+    galleryModal.removeAttribute('aria-hidden');
     modalAnimator.deactivateModalScroll(galleryModal);
     modalAnimator.closeModal(galleryModal, () => {
       syncScrollLock();
-      lastTrigger?.focus({ preventScroll: true });
+      restoreFocus(lastTrigger);
     });
   };
 
-  const openBookingModal = () => {
+  const openBookingModal = (trigger?: Element | null) => {
     if (!bookingModal) return;
-    lastTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    lastTrigger = resolveTrigger(trigger ?? document.activeElement);
+    const mapFrame = document.getElementById('studio-map-frame');
+    if (mapFrame) mapFrame.dataset.interactive = 'false';
 
     modalAnimator.openModal(bookingModal, () => {
       modalAnimator.activateModalScroll(bookingModal, 0);
@@ -212,10 +240,12 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
 
   const closeBookingModal = () => {
     if (!bookingModal) return;
+    const mapFrame = document.getElementById('studio-map-frame');
+    if (mapFrame) mapFrame.dataset.interactive = 'false';
     modalAnimator.deactivateModalScroll(bookingModal);
     modalAnimator.closeModal(bookingModal, () => {
       syncScrollLock();
-      lastTrigger?.focus({ preventScroll: true });
+      restoreFocus(lastTrigger);
     });
   };
 
@@ -261,13 +291,17 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
 
   const closeLightbox = () => {
     if (!lightbox) return;
+    const returningToGallery = Boolean(galleryWasOpen && galleryModal && !galleryModal.hidden);
+
+    if (returningToGallery && galleryModal) {
+      galleryWasOpen = false;
+      (galleryModal as HTMLElement & { inert: boolean }).inert = false;
+      galleryModal.removeAttribute('aria-hidden');
+      modalAnimator.activateModalScroll(galleryModal, savedGalleryScrollTop);
+    }
+
     modalAnimator.closeModal(lightbox, () => {
-      if (galleryWasOpen && galleryModal) {
-        galleryWasOpen = false;
-        modalAnimator.openModal(galleryModal, () => {
-          modalAnimator.activateModalScroll(galleryModal, savedGalleryScrollTop);
-          modalAnimator.initGalleryScrollReveals(galleryModal, true);
-        });
+      if (returningToGallery && galleryModal) {
         syncScrollLock();
         if (lastTrigger && galleryModal.contains(lastTrigger)) {
           lastTrigger.focus({ preventScroll: true });
@@ -277,7 +311,7 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
         return;
       }
       syncScrollLock();
-      lastTrigger?.focus({ preventScroll: true });
+      restoreFocus(lastTrigger);
     });
   };
 
@@ -309,6 +343,7 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
       (e) => {
         if (e.touches.length !== 1) {
           tracking = false;
+          if (lbStage) modalAnimator.resetLightboxDrag(lbStage);
           return;
         }
         touchStartX = e.touches[0].clientX;
@@ -319,33 +354,51 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
     );
 
     lightbox.addEventListener(
-      'touchend',
+      'touchmove',
       (e) => {
-        if (!tracking || !e.changedTouches[0]) return;
-        tracking = false;
-        const dx = e.changedTouches[0].clientX - touchStartX;
-        const dy = e.changedTouches[0].clientY - touchStartY;
-        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-          if (dx < 0) openLightbox(currentPhotoIndex + 1, null, 1);
-          else openLightbox(currentPhotoIndex - 1, null, -1);
+        if (!tracking || !e.touches[0] || !lbStage) return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+          modalAnimator.setLightboxDragOffset(lbStage, dx);
         }
       },
       { passive: true },
     );
+
+    const endTouchSwipe = (e: TouchEvent) => {
+      if (lbStage) modalAnimator.resetLightboxDrag(lbStage);
+      if (!tracking || !e.changedTouches[0]) return;
+      tracking = false;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0) openLightbox(currentPhotoIndex + 1, null, 1);
+        else openLightbox(currentPhotoIndex - 1, null, -1);
+      }
+    };
+
+    lightbox.addEventListener('touchend', endTouchSwipe, { passive: true });
+    lightbox.addEventListener('touchcancel', () => {
+      tracking = false;
+      if (lbStage) modalAnimator.resetLightboxDrag(lbStage);
+    }, { passive: true });
   }
 
   document.addEventListener('click', (e) => {
     const target = e.target as Element | null;
 
-    if (target?.closest('[data-open-gallery]')) {
+    const galleryTrigger = target?.closest('[data-open-gallery]');
+    if (galleryTrigger) {
       e.preventDefault();
-      openGalleryModal();
+      openGalleryModal(galleryTrigger);
       return;
     }
 
-    if (target?.closest('[data-open-booking]')) {
+    const bookingTrigger = target?.closest('[data-open-booking]');
+    if (bookingTrigger) {
       e.preventDefault();
-      openBookingModal();
+      openBookingModal(bookingTrigger);
       return;
     }
 
@@ -358,8 +411,8 @@ function initModalsAndLightbox(lenis: Lenis | null, modalAnimator: ModalAnimator
       galleryWasOpen = true;
       savedGalleryScrollTop = galleryModal.scrollTop;
       modalAnimator.deactivateModalScroll(galleryModal);
-      galleryModal.hidden = true;
-      delete galleryModal.dataset.state;
+      (galleryModal as HTMLElement & { inert: boolean }).inert = true;
+      galleryModal.setAttribute('aria-hidden', 'true');
     } else {
       galleryWasOpen = false;
     }
@@ -441,11 +494,28 @@ function initWhatsAppBooking(modalAnimator: ModalAnimator): void {
   const statusEl = document.getElementById('booking-status');
   const mapFrame = document.getElementById('studio-map-frame');
   const mapIframe = document.getElementById('studio-map-iframe') as HTMLIFrameElement | null;
+  const mapShield = document.getElementById('studio-map-shield');
+  const bookingModal = document.getElementById('booking-modal');
 
   if (mapFrame && mapIframe) {
     mapIframe.addEventListener('load', () => {
       mapFrame.dataset.loaded = 'true';
     });
+    mapShield?.addEventListener('click', () => {
+      mapFrame.dataset.interactive = 'true';
+    });
+    mapFrame.addEventListener('pointerleave', () => {
+      mapFrame.dataset.interactive = 'false';
+    });
+    bookingModal?.addEventListener(
+      'scroll',
+      () => {
+        if (mapFrame.dataset.interactive === 'true') {
+          mapFrame.dataset.interactive = 'false';
+        }
+      },
+      { passive: true },
+    );
   }
 
   if (!form || !nameInput || !phoneInput || !eventSelect) return;
